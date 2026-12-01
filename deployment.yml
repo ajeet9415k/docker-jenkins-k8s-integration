@@ -1,36 +1,64 @@
 apiVersion: apps/v1
-kind: Deployment # Kubernetes resource kind we are creating
+kind: Deployment
 metadata:
-  name: docker-jenkins-k8s-deployment
+  name: docker-jenkins-k8s-integration
+  labels:
+    app: docker-jenkins-k8s-integration
 spec:
+  replicas: 1
   selector:
     matchLabels:
-      app: docker-jenkins-k8s
-  replicas: 2 # Number of replicas that will be created for this deployment
+      app: docker-jenkins-k8s-integration
   template:
     metadata:
       labels:
-        app: docker-jenkins-k8s
+        app: docker-jenkins-k8s-integration
     spec:
       containers:
-        - name: docker-jenkins-k8s
-          image: ajeet9415/docker-jenkins-k8s-integration:01 # Image that will be used to containers in the cluster
-          imagePullPolicy: IfNotPresent
+        - name: app
+          image: docker.io/ajeet9415/docker-jenkins-k8s-integration:01
+          imagePullPolicy: Always
           ports:
-            - containerPort: 8080 # The port that the container is running on in the cluster
-
-
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
 ---
-
-apiVersion: v1 # Kubernetes API version
-kind: Service # Kubernetes resource kind we are creating
-metadata: # Metadata of the resource kind we are creating
-  name: springboot-k8s-svc
+apiVersion: v1
+kind: Service
+metadata:
+  name: docker-jenkins-k8s-integration-svc
+  labels:
+    app: docker-jenkins-k8s-integration
 spec:
+  type: ClusterIP
   selector:
-    app: docker-jenkins-k8s
+    app: docker-jenkins-k8s-integration
   ports:
-    - protocol: "TCP"
-      port: 8080 # The port that the service is running on in the cluster
-      targetPort: 8080 # The port exposed by the service
-  type: NodePort # type of the service.
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: docker-jenkins-k8s-integration-route
+  labels:
+    app: docker-jenkins-k8s-integration
+spec:
+  to:
+    kind: Service
+    name: docker-jenkins-k8s-integration-svc
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
